@@ -335,7 +335,7 @@ export default function Home() {
 
       <nav className="p-2 sm:p-4 flex justify-between items-center max-w-2xl mx-auto relative z-40">
         <div className="bg-acid-green border-3 border-void shadow-neo-sm px-2 sm:px-3 py-1 sm:py-2 rounded-lg -rotate-2 shrink-1 flex items-center gap-1.5 sm:gap-2 max-w-[60%] sm:max-w-none">
-           <div className="w-9 h-9 sm:w-14 sm:h-14 relative shrink-0">
+           <div className="w-9 h-9 sm:w-10 sm:h-10 relative shrink-0">
              <Image src="/assets/suds-icon.png" alt="Logo" fill className="object-contain" />
            </div>
            <h1 className="text-sm sm:text-2xl font-black italic tracking-tighter leading-none break-words">
