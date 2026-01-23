@@ -3,12 +3,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { 
   ConnectButton, 
   useCurrentAccount, 
   useSignAndExecuteTransaction, 
   useSignPersonalMessage 
 } from '@mysten/dapp-kit';
+import { WalletConnect } from '@/components/WalletConnect';
 import { Transaction } from '@mysten/sui/transactions';
 import { supabase } from '@/lib/supabase';
 import { fetchWalletNFTs, SuiNFT } from '@/lib/sui-graphql';
@@ -291,12 +293,15 @@ export default function Home() {
         <div className="animate-marquee whitespace-nowrap flex-shrink-0 px-2">{marqueeText}{marqueeText}</div>
       </div>
 
+
       <nav className="p-4 flex justify-between items-center max-w-2xl mx-auto">
-        <div className="bg-paper border-3 border-void shadow-neo-sm px-4 py-2 rounded-lg -rotate-2">
-          <h1 className="text-2xl font-black italic tracking-tighter">SUI LAUNDROMAT</h1>
+        {/* Adjusted text size for mobile safety */}
+        <div className="bg-paper border-3 border-void shadow-neo-sm px-3 py-2 rounded-lg -rotate-2 shrink-0">
+          <h1 className="text-xl sm:text-2xl font-black italic tracking-tighter">SUI LAUNDROMAT</h1>
         </div>
-        <div id="wallet-btn-wrapper">
-          <ConnectButton connectText="Connect"/>
+        
+        <div id="wallet-btn-wrapper" className="shrink-0 ml-2">
+          <WalletConnect />
         </div>
       </nav>
 
