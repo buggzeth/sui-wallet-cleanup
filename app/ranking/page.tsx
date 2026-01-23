@@ -176,10 +176,19 @@ export default function RankingPage() {
 }
 
 function RankCard({ rank, data }: { rank: number; data: CollectionRank }) {
+  const [copied, setCopied] = useState(false);
+  
   const isTop3 = rank <= 3;
   const rankColor = rank === 1 ? 'bg-yellow-400' : rank === 2 ? 'bg-gray-300' : rank === 3 ? 'bg-orange-300' : 'bg-off-white';
   
   const shortAddr = `${data.package_id.slice(0, 6)}...${data.package_id.slice(-4)}`;
+
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent triggering any potential row clicks
+    navigator.clipboard.writeText(data.package_id);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   return (
     <div className="group flex items-stretch bg-paper border-3 border-void rounded-lg overflow-hidden shadow-neo-sm hover:translate-x-1 hover:-translate-y-1 hover:shadow-neo transition-all">
@@ -196,9 +205,22 @@ function RankCard({ rank, data }: { rank: number; data: CollectionRank }) {
         </div>
         
         <div className="flex justify-between items-end mt-1">
-          <div className="font-mono text-[10px] bg-gray-100 px-1 rounded border border-gray-300 text-gray-500 truncate max-w-[120px] sm:max-w-none">
-            ID: {shortAddr}
+          {/* UPDATED ADDRESS PILL WITH COPY BUTTON */}
+          <div className="flex items-center gap-1.5 font-mono text-[10px] bg-gray-100 px-1.5 py-0.5 rounded border border-gray-300 text-gray-500 max-w-[150px] sm:max-w-none">
+            <span className="truncate">ID: {shortAddr}</span>
+            <button 
+              onClick={handleCopy} 
+              className="flex items-center justify-center hover:text-void transition-colors focus:outline-none"
+              title="Copy Address"
+            >
+              {copied ? (
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" className="text-acid-green"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              ) : (
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+              )}
+            </button>
           </div>
+          
           <div className="font-mono font-bold text-sm">
             Score: <span className={data.community_score < 0 ? 'text-hot-pink' : 'text-sui-blue'}>
               {data.community_score > 0 ? '+' : ''}{data.community_score}
