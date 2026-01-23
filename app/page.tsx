@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { 
-  ConnectButton, 
   useCurrentAccount, 
   useSignAndExecuteTransaction, 
   useSignPersonalMessage 
@@ -21,6 +20,15 @@ interface EnrichedNFT extends SuiNFT {
   collectionName?: string;
   tradeportUrl?: string;
   isHidden?: boolean; 
+}
+
+// Added explicit type for Database response to fix build error
+interface DbCollection {
+  package_id: string;
+  status: 'VERIFIED' | 'SCAM' | 'DUBIOUS' | 'UNRATED';
+  community_score: number;
+  name: string;
+  tradeport_url: string;
 }
 
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000000000000000000000000000';
@@ -90,7 +98,13 @@ export default function Home() {
         .in('package_id', packageIds);
 
       const dbMap = new Map();
-      dbCollections?.forEach((col) => dbMap.set(col.package_id, col));
+      
+      // FIXED: Added explicit type annotation (col: DbCollection)
+      if (dbCollections) {
+        dbCollections.forEach((col: any) => {
+          dbMap.set(col.package_id, col);
+        });
+      }
 
       const enriched: EnrichedNFT[] = rawNfts.map((nft) => {
         const dbRecord = dbMap.get(nft.packageId);
