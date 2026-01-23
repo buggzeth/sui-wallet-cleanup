@@ -13,6 +13,19 @@ const SECTIONS = [
   { id: "rpc", label: "RPC Functions" },
 ];
 
+const REPO_BASE = "https://github.com/buggzeth/sui-wallet-cleanup/tree/master";
+
+const CodeLink = ({ path, label }: { path: string; label: string }) => (
+  <a
+    href={`${REPO_BASE}/${path}`}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="text-hot-pink hover:underline decoration-2 underline-offset-2 font-mono bg-void/5 px-1 rounded"
+  >
+    {label}
+  </a>
+);
+
 export default function DocumentationPage() {
   const [activeSection, setActiveSection] = useState("intro");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -157,20 +170,25 @@ export default function DocumentationPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
             <ArchCard title="Frontend" icon="💻">
               React Query for state management. Tailwind CSS with a custom
-              Neo-Brutalist configuration. `sui-graphql.ts` for data fetching.
+              Neo-Brutalist configuration.{" "}
+              <CodeLink path="lib/sui-graphql.ts" label="sui-graphql.ts" /> for
+              data fetching.
             </ArchCard>
             <ArchCard title="Backend" icon="⚡">
-              PostgreSQL for storing reputation data. Next.js API Routes
-              (`/api/vote`) handle signature verification.
+              PostgreSQL for storing reputation data. Next.js API Routes (
+              <CodeLink path="app/api/vote/route.ts" label="/api/vote" />)
+              handle signature verification.
             </ArchCard>
           </div>
         </DocSection>
 
         <DocSection id="scanning" title="Scanning Engine">
           <p className="mb-4">
-            The scanner (`lib/sui-graphql.ts`) bypasses the standard RPC
-            `getOwnedObjects` in favor of the <strong>Sui GraphQL</strong>{" "}
-            service for improved performance and depth.
+            The scanner (
+            <CodeLink path="lib/sui-graphql.ts" label="lib/sui-graphql.ts" />)
+            bypasses the standard RPC `getOwnedObjects` in favor of the{" "}
+            <strong>Sui GraphQL</strong> service for improved performance and
+            depth.
           </p>
           <h4 className="font-bold text-xl mb-2">The Two-Step Process:</h4>
           <ol className="list-decimal pl-5 space-y-2 font-mono text-sm font-bold text-gray-700 mb-6">
@@ -216,7 +234,10 @@ query InspectKiosk($kioskId: SuiAddress!) {
               </code>
               .
             </li>
-            <li>The signature is sent to `/api/vote`.</li>
+            <li>
+              The signature is sent to{" "}
+              <CodeLink path="app/api/vote/route.ts" label="/api/vote" />.
+            </li>
             <li>
               Server verifies the signature against the voter's address using
               `@mysten/sui/verify`.
@@ -230,9 +251,10 @@ query InspectKiosk($kioskId: SuiAddress!) {
 
         <DocSection id="ranking" title="Ranking System">
           <p className="mb-4">
-            The Ranking page (`/ranking`) serves as a source of truth for
-            collection safety on the Sui Network. It features infinite scrolling
-            and real-time filtering.
+            The Ranking page (
+            <CodeLink path="app/ranking/page.tsx" label="/ranking" />) serves as
+            a source of truth for collection safety on the Sui Network. It
+            features infinite scrolling and real-time filtering.
           </p>
           <div className="bg-white border-l-4 border-hot-pink p-4 my-4 font-mono text-xs shadow-sm">
             <strong>Goal:</strong> Provide a transparent, community-ordered list
