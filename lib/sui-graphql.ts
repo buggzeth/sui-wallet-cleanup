@@ -1,3 +1,5 @@
+// --- START OF FILE lib/sui-graphql.ts ---
+
 import { GraphQLClient, gql } from 'graphql-request';
 
 const SUI_GRAPHQL_URL = 'https://graphql.testnet.sui.io/graphql';
@@ -75,19 +77,16 @@ export async function fetchWalletNFTs(ownerAddress: string): Promise<SuiNFT[]> {
         const type = node.contents?.type?.repr || '';
         const json = node.contents?.json || {};
 
-        // 1. PRIORITY CHECK: Capture Kiosks BEFORE filtering "Caps"
         if (type.includes('::personal_kiosk::PersonalKioskCap')) {
           const actualKioskId = json.cap?.for;
           if (actualKioskId) kioskIds.push(actualKioskId);
-          return; // Done with this node
+          return; 
         }
 
-        // 2. FILTER: Now safely remove other System Objects / Caps
         if (isSystemObject(type)) return;
 
-        // 3. PROCESS: Loose NFT
         const nft = mapToSuiNFT(node.address, type, json);
-        if (nft.imageUrl) {
+        if (nft.imageUrl || type.includes('::suins_registration::')) {
           allNFTs.push(nft);
         }
       });
@@ -113,7 +112,6 @@ export async function fetchWalletNFTs(ownerAddress: string): Promise<SuiNFT[]> {
             if (item.value && item.value.address) {
               const content = item.value.contents;
               if (content) {
-                // Ensure the item INSIDE the kiosk isn't system junk
                 if (isSystemObject(content.type?.repr || '')) return;
 
                 const nft = mapToSuiNFT(
@@ -122,7 +120,8 @@ export async function fetchWalletNFTs(ownerAddress: string): Promise<SuiNFT[]> {
                   content.json
                 );
                 
-                if (nft.imageUrl) {
+                // Allow image-less items if they are recognized types (like names)
+                if (nft.imageUrl || nft.type.includes('::suins_registration::')) {
                   allNFTs.push(nft);
                 }
               }
@@ -142,7 +141,6 @@ export async function fetchWalletNFTs(ownerAddress: string): Promise<SuiNFT[]> {
   }
 }
 
-// Helper: Defines what constitutes "Junk"
 function isSystemObject(type: string): boolean {
   const IGNORED = [
     '::coin::Coin', 
@@ -154,14 +152,10 @@ function isSystemObject(type: string): boolean {
     '::hero::Hero'
   ];
   
-  // Filter generic Capabilities (Administrative keys), 
-  // BUT NOT PersonalKioskCap (checked previously in main loop)
   if (type.endsWith('Cap') || type.endsWith('Cap>')) return true;
-
   return IGNORED.some(t => type.includes(t));
 }
 
-// Helper: Maps raw data to clean UI format + Fixes IPFS 404s
 function mapToSuiNFT(id: string, type: string, json: any): SuiNFT {
   const packageId = type.split('::')[0] || '0x0';
   
@@ -173,23 +167,31 @@ function mapToSuiNFT(id: string, type: string, json: any): SuiNFT {
     (json.display ? json.display.image_url : null) || 
     null;
 
-  // 2. Fix IPFS Links (Prevents 404s in console)
   if (rawUrl) {
     if (rawUrl.startsWith('ipfs://')) {
       rawUrl = rawUrl.replace('ipfs://', 'https://ipfs.io/ipfs/');
-    } 
-    // If it looks like a CID but has no protocol, assume IPFS
-    else if (!rawUrl.startsWith('http') && (rawUrl.startsWith('Qm') || rawUrl.startsWith('bafy'))) {
+    } else if (!rawUrl.startsWith('http') && (rawUrl.startsWith('Qm') || rawUrl.startsWith('bafy'))) {
       rawUrl = `https://ipfs.io/ipfs/${rawUrl}`;
     }
   }
 
-  // 3. Extract Name
-  const name = 
+  // 2. Extract Name (Enhanced)
+  let name = 
     json.name || 
     json.title || 
-    json.domain_name || // Special case for SuiNS
     (type.split('::')[2] || 'Unknown Object').split('<')[0];
+
+  // Specific check for SuiNS
+  if (type.includes('::suins_registration::')) {
+    const domain = json.domain_name || json.domain || name;
+    // Append .sui if missing
+    if (domain && !domain.endsWith('.sui')) {
+      name = `${domain}.sui`;
+    } else {
+      name = domain;
+    }
+    // Suins usually doesn't have an image, use a placeholder logic in frontend or keep null
+  }
 
   return {
     objectId: id,

@@ -1,3 +1,4 @@
+// --- START OF FILE app/page.tsx ---
 
 'use client';
 
@@ -21,6 +22,8 @@ interface EnrichedNFT extends SuiNFT {
   isHidden?: boolean; 
 }
 
+const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000000000000000000000000000';
+
 export default function Home() {
   const account = useCurrentAccount();
   const { mutate: signAndExecute } = useSignAndExecuteTransaction();
@@ -31,6 +34,9 @@ export default function Home() {
   const [nfts, setNfts] = useState<EnrichedNFT[]>([]);
   const [hasScanned, setHasScanned] = useState(false);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  
+  // --- BULK STATE ---
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // --- UI STATE ---
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' | 'info' } | null>(null);
@@ -42,7 +48,6 @@ export default function Home() {
     onConfirm: () => void; 
   }>({ isOpen: false, title: '', message: '', actionLabel: 'Confirm', onConfirm: () => {} });
 
-  // Helper to show toasts
   const showToast = (msg: string, type: 'success' | 'error' | 'info' = 'info') => {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 4000);
@@ -59,6 +64,7 @@ export default function Home() {
     setIsLoading(true);
     setHasScanned(false);
     setNfts([]);
+    setSelectedIds(new Set()); // Reset selection
 
     try {
       const rawNfts = await fetchWalletNFTs(inputAddress);
@@ -108,34 +114,82 @@ export default function Home() {
     }
   };
 
-  // 1. Opens the confirmation modal
-  const handleBurnPrompt = (nft: EnrichedNFT) => {
-    if (!account) {
-        showToast("Connect wallet first.", "error");
-        return;
+  // --- BULK LOGIC ---
+  const toggleSelection = (id: string) => {
+    const next = new Set(selectedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelectedIds(next);
+  };
+
+  const handleBulkBurnPrompt = () => {
+    if (!account) return showToast("Connect wallet first.", "error");
+    if (selectedIds.size === 0) return;
+
+    setConfirmModal({
+      isOpen: true,
+      title: "🔥 BULK BURN 🔥",
+      message: `You are about to burn ${selectedIds.size} item(s).\n\nThey will be sent to 0x0...00 and cannot be recovered.`,
+      actionLabel: `BURN ${selectedIds.size} ITEMS`,
+      onConfirm: executeBulkBurn
+    });
+  };
+
+  const executeBulkBurn = () => {
+    setConfirmModal(prev => ({ ...prev, isOpen: false }));
+    
+    try {
+      const tx = new Transaction();
+      
+      // Add all selected objects to the transaction
+      // Note: This relies on the objects not being in Kiosks (per user instruction)
+      const targets = Array.from(selectedIds).map(id => tx.object(id));
+      
+      tx.transferObjects(targets, tx.pure.address(ZERO_ADDRESS));
+
+      signAndExecute({ transaction: tx }, {
+        onSuccess: () => {
+          showToast(`Success! ${selectedIds.size} items burned.`, "success");
+          // Remove burned items from UI
+          setNfts(prev => prev.filter(n => !selectedIds.has(n.objectId)));
+          setSelectedIds(new Set());
+        },
+        onError: (err) => {
+          console.error(err);
+          showToast("Bulk burn failed. See console.", "error");
+        }
+      });
+    } catch (e) {
+      console.error(e);
+      showToast("Error constructing transaction", "error");
     }
+  };
+
+  // --- SINGLE ACTIONS ---
+  const handleBurnPrompt = (nft: EnrichedNFT) => {
+    if (!account) return showToast("Connect wallet first.", "error");
+    
     setConfirmModal({
       isOpen: true,
       title: "🔥 BURN WARNING 🔥",
-      message: `You are about to send:\n"${nft.name || 'Item'}"\n\nTo the ZERO address (0x0...00). This cannot be undone.`,
+      message: `You are about to send:\n"${nft.name || 'Item'}"\n\nTo the ZERO address. This cannot be undone.`,
       actionLabel: "YES, BURN IT",
       onConfirm: () => executeBurn(nft)
     });
   };
 
-  // 2. Executes after confirmation
   const executeBurn = (nft: EnrichedNFT) => {
-    setConfirmModal(prev => ({ ...prev, isOpen: false })); // Close modal
+    setConfirmModal(prev => ({ ...prev, isOpen: false })); 
 
     const tx = new Transaction();
     tx.transferObjects(
       [tx.object(nft.objectId)], 
-      tx.pure.address('0x0000000000000000000000000000000000000000000000000000000000000000')
+      tx.pure.address(ZERO_ADDRESS)
     );
 
     signAndExecute({ transaction: tx }, {
       onSuccess: () => {
-        showToast("Object Burned! (Sent to 0x0)", "success");
+        showToast("Object Burned!", "success");
         setNfts(prev => prev.filter(n => n.objectId !== nft.objectId));
       },
       onError: (err) => {
@@ -161,9 +215,7 @@ export default function Home() {
 
     const submitVote = async (bytes: string, signature: string) => {
       try {
-        // DETERMINE NAME: Prefer collection name, fall back to Item name
         const nameToSubmit = nft.collectionName || nft.name || "Unknown Object";
-
         const res = await fetch('/api/vote', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -173,7 +225,7 @@ export default function Home() {
             voterAddress: account.address,
             objectType: nft.type, 
             voteValue,
-            collectionName: nameToSubmit // <--- ADD THIS
+            collectionName: nameToSubmit
           })
         });
 
@@ -217,11 +269,7 @@ export default function Home() {
       { message: new TextEncoder().encode(messageText) },
       {
         onSuccess: (result) => {
-          const newSession = { 
-            signature: result.signature, 
-            bytes: result.bytes, 
-            timestamp 
-          };
+          const newSession = { signature: result.signature, bytes: result.bytes, timestamp };
           localStorage.setItem(sessionKey, JSON.stringify(newSession));
           submitVote(result.bytes, result.signature);
         },
@@ -234,23 +282,13 @@ export default function Home() {
   };
 
   const isOwner = account?.address === inputAddress;
-  const marqueeText = "/// SUI LAUNDROMAT /// DETECT SPAM /// PROTECT YOUR WALLET /// COMMUNITY POWERED /// SUI LAUNDROMAT /// DETECT SPAM /// PROTECT YOUR WALLET /// COMMUNITY POWERED ";
+  const marqueeText = "/// SUI LAUNDROMAT /// DETECT SPAM /// PROTECT YOUR WALLET /// COMMUNITY POWERED /// ";
 
   return (
-    <main className="min-h-screen pb-20">
-      {/* 
-        MARQUEE FIX:
-        1. We use a flex container.
-        2. We duplicate the content strip.
-        3. The animation translates -100% of the single strip width.
-      */}
+    <main className="min-h-screen pb-32">
       <div className="bg-void text-acid-green py-2 overflow-hidden font-mono font-bold text-sm tracking-widest relative z-50 flex">
-        <div className="animate-marquee whitespace-nowrap flex-shrink-0 px-2">
-          {marqueeText}
-        </div>
-        <div className="animate-marquee whitespace-nowrap flex-shrink-0 px-2">
-          {marqueeText}
-        </div>
+        <div className="animate-marquee whitespace-nowrap flex-shrink-0 px-2">{marqueeText}{marqueeText}</div>
+        <div className="animate-marquee whitespace-nowrap flex-shrink-0 px-2">{marqueeText}{marqueeText}</div>
       </div>
 
       <nav className="p-4 flex justify-between items-center max-w-2xl mx-auto">
@@ -300,6 +338,12 @@ export default function Home() {
             <h3 className="text-xl font-black text-white drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">
               RESULTS ({nfts.filter(n => !n.isHidden).length})
             </h3>
+            {/* BULK TOGGLE HINT */}
+            {nfts.length > 0 && isOwner && (
+               <div className="font-mono text-xs font-bold bg-white px-2 py-1 rounded border-2 border-void">
+                 TAP CARDS TO SELECT
+               </div>
+            )}
           </div>
         )}
 
@@ -317,6 +361,8 @@ export default function Home() {
               key={nft.objectId} 
               nft={nft} 
               isOwner={isOwner}
+              isSelected={selectedIds.has(nft.objectId)}
+              onToggleSelect={() => toggleSelection(nft.objectId)}
               onBurn={() => handleBurnPrompt(nft)}
               onHide={() => handleHide(nft)}
               onVote={(val) => handleVote(nft, val)}
@@ -325,11 +371,27 @@ export default function Home() {
         </div>
       </div>
 
-      {/* --- CUSTOM ALERT COMPONENTS --- */}
-      
-      {/* 1. TOAST NOTIFICATION */}
+      {/* --- BULK ACTION BAR --- */}
+      {selectedIds.size > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 p-4 z-[90] flex justify-center animate-slide-up">
+          <div className="bg-void text-white p-4 rounded-xl border-t-4 border-acid-green shadow-neo-lg max-w-md w-full flex items-center justify-between gap-4">
+            <div className="flex flex-col">
+              <span className="font-black text-acid-green text-lg">{selectedIds.size} SELECTED</span>
+              <span className="font-mono text-xs text-gray-400">Ready to clean.</span>
+            </div>
+            <button 
+              onClick={handleBulkBurnPrompt}
+              className="bg-hot-pink text-white font-black px-6 py-3 rounded-lg border-2 border-white hover:bg-red-600 active:scale-95 transition-transform"
+            >
+              BURN ALL 🔥
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* --- TOAST & MODAL --- */}
       {toast && (
-        <div className="fixed bottom-4 left-4 right-4 z-[100] flex justify-center pointer-events-none">
+        <div className="fixed bottom-24 left-4 right-4 z-[100] flex justify-center pointer-events-none">
           <div className="animate-slide-up pointer-events-auto bg-paper border-3 border-void shadow-neo-lg px-6 py-4 rounded-xl flex items-center gap-3 max-w-sm w-full">
             <div className={`w-3 h-3 rounded-full border-2 border-void flex-shrink-0 ${
               toast.type === 'error' ? 'bg-hot-pink' : 
@@ -340,13 +402,11 @@ export default function Home() {
         </div>
       )}
 
-      {/* 2. CONFIRM MODAL */}
       {confirmModal.isOpen && (
         <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
            <div className="bg-paper border-3 border-void shadow-neo-lg p-6 rounded-xl max-w-sm w-full transform scale-100 animate-in zoom-in-95 duration-200">
              <h3 className="text-2xl font-black uppercase mb-4 text-center text-hot-pink">{confirmModal.title}</h3>
              <p className="font-mono text-sm mb-8 font-bold whitespace-pre-wrap text-center">{confirmModal.message}</p>
-             
              <div className="flex gap-4">
                <button 
                   onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
@@ -364,42 +424,51 @@ export default function Home() {
            </div>
         </div>
       )}
-
     </main>
   );
 }
 
-// --- CARD COMPONENT ---
+// --- UPDATED CARD COMPONENT ---
 
 function NeoCard({ 
   nft, 
   isOwner,
+  isSelected,
+  onToggleSelect,
   onBurn,
   onHide,
   onVote 
 }: { 
   nft: EnrichedNFT, 
   isOwner: boolean,
+  isSelected: boolean,
+  onToggleSelect: () => void,
   onBurn: () => void,
   onHide: () => void,
   onVote: (val: 1 | -1) => void
 }) {
   const isScam = nft.status === 'SCAM';
-  let borderColor = 'border-void';
-  let bgColor = 'bg-paper';
+  let borderColor = isSelected ? 'border-acid-green' : 'border-void';
+  let bgColor = isSelected ? 'bg-void' : (isScam ? 'bg-red-50' : 'bg-paper');
+  let textColor = isSelected ? 'text-white' : 'text-void';
   
-  if (isScam) {
-    bgColor = 'bg-red-50'; 
-  }
-
   return (
-    <div className={`
-      relative border-3 ${borderColor} rounded-xl overflow-hidden shadow-neo bg-paper flex flex-col
-      transition-transform hover:-translate-y-1 hover:rotate-1 group/card
-    `}>
-      
+    <div 
+      onClick={isOwner ? onToggleSelect : undefined}
+      className={`
+        relative border-3 ${borderColor} rounded-xl overflow-hidden shadow-neo ${bgColor} ${textColor}
+        transition-all hover:-translate-y-1 hover:rotate-1 group/card cursor-pointer
+      `}
+    >
+      {/* SELECTION OVERLAY INDICATOR */}
+      {isOwner && (
+        <div className={`absolute top-2 left-2 z-20 w-6 h-6 border-2 border-void rounded flex items-center justify-center ${isSelected ? 'bg-acid-green' : 'bg-white'}`}>
+           {isSelected && <span className="text-void font-black text-xs">✓</span>}
+        </div>
+      )}
+
       {/* Header Bar */}
-      <div className="bg-void text-white px-3 py-1 flex justify-between items-center border-b-3 border-void h-[38px]">
+      <div className={`${isSelected ? 'bg-gray-800 border-gray-600' : 'bg-void border-void'} text-white px-3 py-1 flex justify-between items-center border-b-3 h-[38px] pl-10`}>
         <span className="font-mono text-[10px] uppercase truncate max-w-[100px] text-gray-300">
           {nft.type.split('::')[1] || 'NFT'}
         </span>
@@ -415,7 +484,6 @@ function NeoCard({
                 >
                   <span className="text-[9px] font-bold text-white opacity-0 group-hover:opacity-100 whitespace-nowrap px-1 transition-opacity duration-200">BURN</span>
                </button>
-
                <button 
                   onClick={(e) => { e.stopPropagation(); onHide(); }}
                   title="Hide"
@@ -423,7 +491,6 @@ function NeoCard({
                >
                   <span className="text-[9px] font-bold text-black opacity-0 group-hover:opacity-100 whitespace-nowrap px-1 transition-opacity duration-200">HIDE</span>
                </button>
-
                <button 
                   onClick={(e) => { e.stopPropagation(); onVote(1); }}
                   title="Legit"
@@ -443,7 +510,7 @@ function NeoCard({
       </div>
 
       {/* Image Area */}
-      <div className="aspect-square bg-gray-200 relative border-b-3 border-void group/image">
+      <div className={`aspect-square ${isSelected ? 'opacity-50 grayscale' : 'bg-gray-200'} relative border-b-3 border-void group/image`}>
         {nft.imageUrl ? (
           <img 
             src={nft.imageUrl} 
@@ -453,7 +520,9 @@ function NeoCard({
             onError={(e) => { (e.target as HTMLImageElement).src = 'https://placehold.co/400x400/eeeeee/000000?text=NO+IMG'; }}
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center font-black text-gray-300 text-4xl">?</div>
+          <div className="w-full h-full flex items-center justify-center font-black text-gray-300 text-4xl">
+            {nft.type.includes('suins') ? 'NS' : '?'}
+          </div>
         )}
 
         <div className="absolute top-2 right-2 rotate-12 z-10">
@@ -462,13 +531,13 @@ function NeoCard({
       </div>
 
       {/* Content */}
-      <div className={`p-4 flex-1 flex flex-col ${bgColor}`}>
+      <div className="p-4 flex-1 flex flex-col">
         <h4 className="font-black text-lg leading-5 mb-1 line-clamp-2 break-all" title={nft.name}>
           {nft.name || 'Unnamed Object'}
         </h4>
         
         <div className="flex justify-between items-end mb-4">
-          <p className="font-mono text-xs text-gray-500 line-clamp-1">
+          <p className={`${isSelected ? 'text-gray-400' : 'text-gray-500'} font-mono text-xs line-clamp-1`}>
             {nft.collectionName || 'Unknown Collection'}
           </p>
           <div className="font-mono text-[10px] bg-void text-white px-1.5 rounded">
@@ -476,7 +545,7 @@ function NeoCard({
           </div>
         </div>
 
-        <div className="mt-auto pt-4 border-t-2 border-dashed border-gray-300">
+        <div className={`mt-auto pt-4 border-t-2 border-dashed ${isSelected ? 'border-gray-600' : 'border-gray-300'}`}>
            {isScam ? (
              <div className="bg-hot-pink border-2 border-void rounded-lg p-2 text-center shadow-[2px_2px_0_0_black]">
                <p className="font-bold text-white text-xs uppercase">Recommendation:</p>
@@ -484,11 +553,16 @@ function NeoCard({
              </div>
            ) : (
              <div className="flex justify-between items-center">
-                <span className={`px-2 py-0.5 rounded border border-black font-bold text-xs ${nft.status === 'VERIFIED' ? 'bg-acid-green' : 'bg-gray-200'}`}>
+                <span className={`px-2 py-0.5 rounded border border-black font-bold text-xs text-void ${nft.status === 'VERIFIED' ? 'bg-acid-green' : 'bg-gray-200'}`}>
                   {nft.status === 'VERIFIED' ? 'SAFE' : 'UNRATED'}
                 </span>
                 {nft.tradeportUrl && (
-                  <a href={nft.tradeportUrl} target="_blank" className="font-mono text-xs underline decoration-2 decoration-sui-blue hover:text-sui-blue">
+                  <a 
+                    href={nft.tradeportUrl} 
+                    onClick={(e) => e.stopPropagation()} 
+                    target="_blank" 
+                    className={`font-mono text-xs underline decoration-2 decoration-sui-blue ${isSelected ? 'text-sui-blue' : 'text-void'} hover:text-sui-blue`}
+                  >
                     Trade ↗
                   </a>
                 )}
