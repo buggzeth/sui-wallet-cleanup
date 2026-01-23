@@ -1,26 +1,139 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* THEME PALETTE */
+  --sui-blue: #3E90F0;
+  --acid-green: #B8F642;
+  --hot-pink: #FF4785;
+  --alert-orange: #FFA500;
+  --void: #1a1a1a;
+  --paper: #ffffff;
+  --off-white: #f4f4f5;
+  
+  /* DIMENSIONS */
+  --border-thick: 3px;
+  --shadow-dist: 4px;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  /* 
+     Map Tailwind variables to Next.js font loader variables.
+     We define --font-outfit and --font-space-mono in layout.tsx
+  */
+  --font-heading: var(--font-outfit), sans-serif;
+  --font-mono: var(--font-space-mono), monospace;
+  
+  --color-sui-blue: var(--sui-blue);
+  --color-acid-green: var(--acid-green);
+  --color-hot-pink: var(--hot-pink);
+  --color-void: var(--void);
+  --color-paper: var(--paper);
+  
+  --shadow-neo: 4px 4px 0px 0px var(--void);
+  --shadow-neo-sm: 2px 2px 0px 0px var(--void);
+  --shadow-neo-lg: 8px 8px 0px 0px var(--void);
+  --shadow-neo-pressed: 0px 0px 0px 0px var(--void);
+  
+  /* Animation for the marquee header */
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-100%); }
   }
+  --animate-marquee: marquee 30s linear infinite;
+  
+  @keyframes slide-up {
+    from { transform: translateY(100%); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  --animate-slide-up: slide-up 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
 
+/* BASE STYLES */
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--sui-blue);
+  /* Polka dot pattern */
+  background-image: radial-gradient(rgba(0,0,0,0.15) 15%, transparent 15%);
+  background-size: 20px 20px;
+  color: var(--void);
+  font-family: var(--font-heading);
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: 40px;
+}
+
+/* --- UTILITY CLASSES --- */
+
+/* The "Box" - Standard container style */
+.neo-box {
+  background-color: var(--paper);
+  border: var(--border-thick) solid var(--void);
+  box-shadow: var(--shadow-neo);
+  border-radius: 12px;
+  transition: all 0.15s ease;
+}
+
+.neo-box:active {
+  transform: translate(2px, 2px);
+  box-shadow: var(--shadow-neo-pressed);
+}
+
+/* The "Input" - Massive touch targets */
+.neo-input {
+  width: 100%;
+  background: var(--paper);
+  border: var(--border-thick) solid var(--void);
+  padding: 1rem;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  border-radius: 12px;
+  outline: none;
+  box-shadow: var(--shadow-neo-sm);
+  transition: all 0.2s;
+}
+
+.neo-input:focus {
+  transform: translate(-2px, -2px);
+  box-shadow: var(--shadow-neo);
+  background-color: #fff;
+}
+
+/* --- WALLET KIT OVERRIDES --- */
+/* We target the generic buttons inside the wallet provider to brute-force the style */
+
+#wallet-btn-wrapper button {
+  background-color: var(--void) !important;
+  /* Force the text color on the parent just in case */
+  color: white !important; 
+  font-family: var(--font-mono) !important;
+  font-weight: 700 !important;
+  border: var(--border-thick) solid white !important;
+  border-radius: 50px !important;
+  box-shadow: 4px 4px 0px 0px rgba(0,0,0,0.2) !important;
+  padding: 0.75rem 1.5rem !important;
+  transition: transform 0.1s !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+/* 
+   Aggressively force ALL children (text spans, SVGs, paths) 
+   to inherit the white color and mono font.
+   This fixes the dark text/icon issue.
+*/
+#wallet-btn-wrapper button * {
+  color: white !important;
+  font-family: var(--font-mono) !important;
+  font-weight: 700 !important;
+  fill: white !important;
+  stroke: white !important;
+}
+
+#wallet-btn-wrapper button:active {
+  transform: translate(2px, 2px) !important;
+  box-shadow: none !important;
+}
+
+/* Fix fonts in the dropdown menu that appears after clicking */
+div[role="dialog"], div[data-radix-popper-content-wrapper] {
+  font-family: var(--font-mono) !important;
 }
