@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
 :root {
-  /* THEME PALETTE */
   --sui-blue: #3E90F0;
   --acid-green: #B8F642;
   --hot-pink: #FF4785;
@@ -9,17 +8,11 @@
   --void: #1a1a1a;
   --paper: #ffffff;
   --off-white: #f4f4f5;
-  
-  /* DIMENSIONS */
   --border-thick: 3px;
   --shadow-dist: 4px;
 }
 
 @theme inline {
-  /* 
-     Map Tailwind variables to Next.js font loader variables.
-     We define --font-outfit and --font-space-mono in layout.tsx
-  */
   --font-heading: var(--font-outfit), sans-serif;
   --font-mono: var(--font-space-mono), monospace;
   
@@ -34,7 +27,6 @@
   --shadow-neo-lg: 8px 8px 0px 0px var(--void);
   --shadow-neo-pressed: 0px 0px 0px 0px var(--void);
   
-  /* Animation for the marquee header */
   @keyframes marquee {
     from { transform: translateX(0); }
     to { transform: translateX(-100%); }
@@ -48,10 +40,8 @@
   --animate-slide-up: slide-up 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
 
-/* BASE STYLES */
 body {
   background-color: var(--sui-blue);
-  /* Polka dot pattern */
   background-image: radial-gradient(rgba(0,0,0,0.15) 15%, transparent 15%);
   background-size: 20px 20px;
   color: var(--void);
@@ -60,9 +50,6 @@ body {
   padding-bottom: 40px;
 }
 
-/* --- UTILITY CLASSES --- */
-
-/* The "Box" - Standard container style */
 .neo-box {
   background-color: var(--paper);
   border: var(--border-thick) solid var(--void);
@@ -76,7 +63,14 @@ body {
   box-shadow: var(--shadow-neo-pressed);
 }
 
-/* The "Input" - Massive touch targets */
+.burn-modal-bg {
+  background-image: url('/assets/incinerator.png');
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: 50%;
+  background-blend-mode: multiply;
+}
+
 .neo-input {
   width: 100%;
   background: var(--paper);
@@ -96,12 +90,8 @@ body {
   background-color: #fff;
 }
 
-/* --- WALLET KIT OVERRIDES --- */
-/* We target the generic buttons inside the wallet provider to brute-force the style */
-
 #wallet-btn-wrapper button {
   background-color: var(--void) !important;
-  /* Force the text color on the parent just in case */
   color: white !important; 
   font-family: var(--font-mono) !important;
   font-weight: 700 !important;
@@ -115,11 +105,6 @@ body {
   justify-content: center !important;
 }
 
-/* 
-   Aggressively force ALL children (text spans, SVGs, paths) 
-   to inherit the white color and mono font.
-   This fixes the dark text/icon issue.
-*/
 #wallet-btn-wrapper button * {
   color: white !important;
   font-family: var(--font-mono) !important;
@@ -133,7 +118,6 @@ body {
   box-shadow: none !important;
 }
 
-/* Fix fonts in the dropdown menu that appears after clicking */
 div[role="dialog"], div[data-radix-popper-content-wrapper] {
   font-family: var(--font-mono) !important;
 }

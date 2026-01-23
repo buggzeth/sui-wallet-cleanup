@@ -1,4 +1,3 @@
-// --- START OF FILE lib/local-preferences.ts ---
 import { useState, useEffect } from 'react';
 
 export function useLocalPreferences() {

@@ -10,16 +10,13 @@ const supabase = createClient(
   { auth: { persistSession: false } }
 );
 
-// Using Testnet Client as per your environment
 const testnetClient = new SuiClient({ url: getFullnodeUrl('testnet') });
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    // 1. Destructure collectionName
     const { signedBytes, signature, voterAddress, objectType, voteValue, collectionName } = body;
 
-    // 1. Decode
     let messageBytes: Uint8Array;
     try {
       messageBytes = fromBase64(signedBytes);
@@ -27,7 +24,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid Base64 format' }, { status: 400 });
     }
 
-    // 2. Verify (Testnet)
     try {
       const parsedPublicKey = await verifyPersonalMessageSignature(
         messageBytes,
@@ -48,7 +44,6 @@ export async function POST(req: Request) {
       }, { status: 401 });
     }
 
-    // 3. Timestamp Check
     try {
       const messageText = new TextDecoder().decode(messageBytes);
       const timestampRegex = /TS:\s(\d+)/;
@@ -61,32 +56,28 @@ export async function POST(req: Request) {
         }
       }
     } catch (e) {
-       // ignore
     }
 
-    // 4. DATABASE WORKAROUND
     try {
       const packageId = objectType.split('::')[0];
       
-      // UPSERT WITH NAME
       await supabase.from('collections').upsert({
         object_type: objectType,
         package_id: packageId,
         community_score: 0,
         status: 'UNRATED',
-        name: collectionName || 'Unknown Collection' // <--- Added Name
+        name: collectionName || 'Unknown Collection'
       }, { onConflict: 'object_type', ignoreDuplicates: true });
 
     } catch (dbPrepError) {
       console.error("Failed to pre-seed collection:", dbPrepError);
     }
 
-    // 5. Execute Vote RPC
     const { error } = await supabase.rpc('handle_vote', {
       _object_type: objectType,
       _voter_address: voterAddress,
       _vote_value: voteValue,
-      _collection_name: collectionName || 'Unknown Collection' // <--- Added Parameter
+      _collection_name: collectionName || 'Unknown Collection'
     });
 
     if (error) {

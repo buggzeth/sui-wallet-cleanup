@@ -1,9 +1,8 @@
-// --- START OF FILE app/page.tsx ---
-
 'use client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { 
   ConnectButton, 
   useCurrentAccount, 
@@ -36,6 +35,7 @@ export default function Home() {
   const [nfts, setNfts] = useState<EnrichedNFT[]>([]);
   const [hasScanned, setHasScanned] = useState(false);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [showHidden, setShowHidden] = useState(false);
   
   // --- BULK STATE ---
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -56,20 +56,24 @@ export default function Home() {
   };
 
   useEffect(() => {
-    if (account?.address) setInputAddress(account.address);
     const stored = localStorage.getItem('sui-clean-hidden');
     if (stored) setHiddenIds(JSON.parse(stored));
+
+    if (account?.address) {
+      setInputAddress(account.address);
+      executeScan(account.address);
+    }
   }, [account]);
 
-  const handleScan = async () => {
-    if (!inputAddress) return;
+  const executeScan = async (addressToScan: string) => {
+    if (!addressToScan) return;
     setIsLoading(true);
     setHasScanned(false);
     setNfts([]);
-    setSelectedIds(new Set()); // Reset selection
+    setSelectedIds(new Set());
 
     try {
-      const rawNfts = await fetchWalletNFTs(inputAddress);
+      const rawNfts = await fetchWalletNFTs(addressToScan);
       
       if (rawNfts.length === 0) {
         setHasScanned(true);
@@ -110,11 +114,13 @@ export default function Home() {
 
     } catch (err) {
       console.error(err);
-      showToast("Error scanning wallet. Check console.", "error");
+      showToast("Error scanning wallet.", "error");
     } finally {
       setIsLoading(false);
     }
   };
+
+  const handleManualScan = () => executeScan(inputAddress);
 
   // --- BULK LOGIC ---
   const toggleSelection = (id: string) => {
@@ -143,8 +149,6 @@ export default function Home() {
     try {
       const tx = new Transaction();
       
-      // Add all selected objects to the transaction
-      // Note: This relies on the objects not being in Kiosks (per user instruction)
       const targets = Array.from(selectedIds).map(id => tx.object(id));
       
       tx.transferObjects(targets, tx.pure.address(ZERO_ADDRESS));
@@ -152,7 +156,6 @@ export default function Home() {
       signAndExecute({ transaction: tx }, {
         onSuccess: () => {
           showToast(`Success! ${selectedIds.size} items burned.`, "success");
-          // Remove burned items from UI
           setNfts(prev => prev.filter(n => !selectedIds.has(n.objectId)));
           setSelectedIds(new Set());
         },
@@ -201,12 +204,34 @@ export default function Home() {
     });
   };
 
-  const handleHide = (nft: EnrichedNFT) => {
-    const newHidden = [...hiddenIds, nft.objectId];
-    setHiddenIds(newHidden);
-    localStorage.setItem('sui-clean-hidden', JSON.stringify(newHidden));
-    setNfts(prev => prev.map(n => n.objectId === nft.objectId ? { ...n, isHidden: true } : n));
-    showToast("Item hidden from view.", "info");
+  const handleResetHidden = () => {
+    if (confirm("Are you sure you want to clear your hidden items list?")) {
+      setHiddenIds([]);
+      localStorage.removeItem('sui-clean-hidden');
+      setNfts(prev => prev.map(n => ({ ...n, isHidden: false })));
+      setShowHidden(false);
+      showToast("Hidden list cleared.", "success");
+    }
+  };
+
+  const handleHideToggle = (nft: EnrichedNFT) => {
+    const isCurrentlyHidden = hiddenIds.includes(nft.objectId);
+    let newHiddenIds: string[];
+
+    if (isCurrentlyHidden) {
+      newHiddenIds = hiddenIds.filter(id => id !== nft.objectId);
+      showToast("Item restored to view.", "success");
+    } else {
+      newHiddenIds = [...hiddenIds, nft.objectId];
+      showToast("Item hidden from view.", "info");
+    }
+
+    setHiddenIds(newHiddenIds);
+    localStorage.setItem('sui-clean-hidden', JSON.stringify(newHiddenIds));
+    
+    setNfts(prev => prev.map(n => 
+      n.objectId === nft.objectId ? { ...n, isHidden: !isCurrentlyHidden } : n
+    ));
   };
 
   const handleVote = (nft: EnrichedNFT, voteValue: 1 | -1) => {
@@ -294,30 +319,59 @@ export default function Home() {
       </div>
 
 
-      <nav className="p-4 flex justify-between items-center max-w-2xl mx-auto">
-        {/* Adjusted text size for mobile safety */}
-        <div className="bg-paper border-3 border-void shadow-neo-sm px-3 py-2 rounded-lg -rotate-2 shrink-0">
-          <h1 className="text-xl sm:text-2xl font-black italic tracking-tighter">SUI LAUNDROMAT</h1>
+      <nav className="p-2 sm:p-4 flex justify-between items-center max-w-2xl mx-auto relative z-40">
+        <div className="bg-acid-green border-3 border-void shadow-neo-sm px-2 sm:px-3 py-1 sm:py-2 rounded-lg -rotate-2 shrink-1 flex items-center gap-1.5 sm:gap-2 max-w-[60%] sm:max-w-none">
+           <div className="w-9 h-9 sm:w-14 sm:h-14 relative shrink-0">
+             <Image src="/assets/suds-icon.png" alt="Logo" fill className="object-contain" />
+           </div>
+           <h1 className="text-sm sm:text-2xl font-black italic tracking-tighter leading-none break-words">
+             SUI LAUNDROMAT
+           </h1>
         </div>
         
-        <div id="wallet-btn-wrapper" className="shrink-0 ml-2">
+        <div className="shrink-0 ml-1 sm:ml-2 scale-90 sm:scale-100 origin-right">
           <WalletConnect />
         </div>
       </nav>
 
       <div className="max-w-xl mx-auto px-4 mt-6">
         <div className="neo-box p-6 mb-8 bg-paper relative overflow-hidden">
-          <div className="absolute -right-10 -top-10 w-32 h-32 bg-acid-green rounded-full border-3 border-void opacity-50" />
+          
+          <div className="absolute -right-4 -bottom-4 w-40 h-40 sm:w-48 sm:h-48 sm:-top-6 sm:-right-6 pointer-events-none rotate-12 transition-all">
+             <Image 
+               src="/assets/hero-washer.png" 
+               alt="Washing Machine" 
+               width={200} 
+               height={200} 
+               className="object-contain drop-shadow-[4px_4px_0px_rgba(0,0,0,1)]"
+             />
+          </div>
           
           <h2 className="text-4xl font-black mb-2 uppercase relative z-10 leading-9">
             Audit Your <br/>
             <span className="text-sui-blue bg-void px-2">Stash</span>
           </h2>
-          <p className="font-mono text-sm mb-6 text-gray-600 font-bold relative z-10">
-            Find the junk. Keep the gems.
-          </p>
+          
+          <div className="relative z-10 flex justify-between items-end mb-6 gap-2">
+            <p className="font-mono text-sm text-gray-600 font-bold leading-tight">
+              Find the junk. <br className="block sm:hidden" /> Keep the gems.
+            </p>
+            <Link 
+              href="/ranking"
+              className="
+                bg-white border-2 border-void shadow-[2px_2px_0_0_rgba(0,0,0,1)]
+                px-3 py-2 rounded-lg shrink-0
+                text-[10px] sm:text-xs font-black uppercase tracking-wider text-void
+                hover:bg-acid-green hover:-translate-y-0.5 hover:shadow-[3px_3px_0_0_rgba(0,0,0,1)]
+                active:translate-y-0 active:translate-x-0 active:shadow-none
+                transition-all flex items-center gap-1
+              "
+            >
+              RANKINGS <span className="text-hot-pink">→</span>
+            </Link>
+          </div>
 
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3 relative z-10 mt-4">
             <input 
               type="text" 
               value={inputAddress}
@@ -326,7 +380,7 @@ export default function Home() {
               className="neo-input truncate"
             />
             <button 
-              onClick={handleScan}
+              onClick={handleManualScan}
               disabled={isLoading || !inputAddress}
               className={`
                 w-full py-4 text-xl font-black uppercase tracking-wider border-3 border-void rounded-xl shadow-neo transition-all
@@ -339,29 +393,57 @@ export default function Home() {
         </div>
 
         {hasScanned && (
-          <div className="mb-4 flex items-center justify-between px-2">
+          <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between px-2 gap-3">
             <h3 className="text-xl font-black text-white drop-shadow-[2px_2px_0_rgba(0,0,0,1)]">
-              RESULTS ({nfts.filter(n => !n.isHidden).length})
+              RESULTS ({nfts.filter(n => showHidden || !n.isHidden).length})
             </h3>
-            {/* BULK TOGGLE HINT */}
-            {nfts.length > 0 && isOwner && (
-               <div className="font-mono text-xs font-bold bg-white px-2 py-1 rounded border-2 border-void">
-                 TAP CARDS TO SELECT
-               </div>
-            )}
+            
+            <div className="flex items-center gap-2 flex-wrap">
+              {hiddenIds.length > 0 && (
+                <>
+                  <button
+                    onClick={() => setShowHidden(!showHidden)}
+                    className={`
+                      font-mono text-[10px] font-bold px-3 py-1.5 rounded-full border-2 border-void transition-all
+                      ${showHidden ? 'bg-hot-pink text-white' : 'bg-white text-gray-500'}
+                    `}
+                  >
+                    {showHidden ? 'HIDE IGNORED' : `SHOW HIDDEN (${hiddenIds.length})`}
+                  </button>
+
+                  <button 
+                    onClick={handleResetHidden}
+                    className="font-mono text-[10px] font-bold px-2 py-1.5 rounded-full border-2 border-void bg-red-100 text-red-600 hover:bg-red-200 transition-colors"
+                    title="Clear all hidden preferences"
+                  >
+                    RESET
+                  </button>
+                </>
+              )}
+              
+              {nfts.length > 0 && isOwner && (
+                 <div className="font-mono text-[10px] font-bold bg-white px-2 py-1.5 rounded border-2 border-void">
+                   TAP CARDS TO SELECT
+                 </div>
+              )}
+            </div>
           </div>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-          {hasScanned && nfts.filter(n => !n.isHidden).length === 0 && (
-             <div className="neo-box p-8 text-center bg-off-white col-span-full">
-                <div className="text-4xl mb-2">🤷‍♂️</div>
-                <h3 className="font-bold">Nothing found.</h3>
-                <p className="font-mono text-xs">Wallet is clean or all items are hidden.</p>
+          {hasScanned && nfts.filter(n => showHidden || !n.isHidden).length === 0 && (
+             <div className="neo-box p-8 text-center bg-off-white col-span-full flex flex-col items-center justify-center min-h-[200px]">
+                <div className="relative w-32 h-32 mb-4 animate-bounce">
+                  <Image src="/assets/clean-basket.png" alt="Clean" fill className="object-contain" />
+                </div>
+                <h3 className="font-black text-2xl uppercase">Squeaky Clean</h3>
+                <p className="font-mono text-xs text-gray-500 mt-2">No junk found (or it's all hidden).</p>
              </div>
           )}
 
-          {nfts.filter(n => !n.isHidden).map((nft) => (
+          {nfts
+            .filter(n => showHidden || !n.isHidden)
+            .map((nft) => (
             <NeoCard 
               key={nft.objectId} 
               nft={nft} 
@@ -369,14 +451,13 @@ export default function Home() {
               isSelected={selectedIds.has(nft.objectId)}
               onToggleSelect={() => toggleSelection(nft.objectId)}
               onBurn={() => handleBurnPrompt(nft)}
-              onHide={() => handleHide(nft)}
+              onHide={() => handleHideToggle(nft)}
               onVote={(val) => handleVote(nft, val)}
             />
           ))}
         </div>
       </div>
 
-      {/* --- BULK ACTION BAR --- */}
       {selectedIds.size > 0 && (
         <div className="fixed bottom-0 left-0 right-0 p-4 z-[90] flex justify-center animate-slide-up">
           <div className="bg-void text-white p-4 rounded-xl border-t-4 border-acid-green shadow-neo-lg max-w-md w-full flex items-center justify-between gap-4">
@@ -394,7 +475,6 @@ export default function Home() {
         </div>
       )}
 
-      {/* --- TOAST & MODAL --- */}
       {toast && (
         <div className="fixed bottom-24 left-4 right-4 z-[100] flex justify-center pointer-events-none">
           <div className="animate-slide-up pointer-events-auto bg-paper border-3 border-void shadow-neo-lg px-6 py-4 rounded-xl flex items-center gap-3 max-w-sm w-full">
@@ -408,9 +488,16 @@ export default function Home() {
       )}
 
       {confirmModal.isOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-           <div className="bg-paper border-3 border-void shadow-neo-lg p-6 rounded-xl max-w-sm w-full transform scale-100 animate-in zoom-in-95 duration-200">
-             <h3 className="text-2xl font-black uppercase mb-4 text-center text-hot-pink">{confirmModal.title}</h3>
+  <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+      <div className="bg-paper border-3 border-void shadow-neo-lg p-6 rounded-xl max-w-sm w-full transform scale-100 animate-in zoom-in-95 duration-200 relative overflow-hidden">
+        
+        {confirmModal.title.includes('BURN') && (
+           <div className="absolute bottom-[-20px] right-[-20px] w-32 h-32 opacity-10 pointer-events-none grayscale">
+             <Image src="/assets/incinerator.png" alt="Burn" fill className="object-contain" />
+           </div>
+        )}
+
+        <h3 className="text-2xl font-black uppercase mb-4 text-center text-hot-pink relative z-10">{confirmModal.title}</h3>
              <p className="font-mono text-sm mb-8 font-bold whitespace-pre-wrap text-center">{confirmModal.message}</p>
              <div className="flex gap-4">
                <button 
@@ -432,8 +519,6 @@ export default function Home() {
     </main>
   );
 }
-
-// --- UPDATED CARD COMPONENT ---
 
 function NeoCard({ 
   nft, 
@@ -465,43 +550,77 @@ function NeoCard({
         transition-all hover:-translate-y-1 hover:rotate-1 group/card cursor-pointer
       `}
     >
-      {/* SELECTION OVERLAY INDICATOR */}
       {isOwner && (
         <div className={`absolute top-2 left-2 z-20 w-6 h-6 border-2 border-void rounded flex items-center justify-center ${isSelected ? 'bg-acid-green' : 'bg-white'}`}>
            {isSelected && <span className="text-void font-black text-xs">✓</span>}
         </div>
       )}
 
-      {/* Header Bar */}
       <div className={`${isSelected ? 'bg-gray-800 border-gray-600' : 'bg-void border-void'} text-white px-3 py-1 flex justify-between items-center border-b-3 h-[38px] pl-10`}>
-        <span className="font-mono text-[10px] uppercase truncate max-w-[100px] text-gray-300">
+        <span className="font-mono text-[10px] uppercase truncate max-w-[80px] sm:max-w-[100px] text-gray-300">
           {nft.type.split('::')[1] || 'NFT'}
         </span>
         
-        {/* INTERACTIVE TRAFFIC LIGHTS */}
-        <div className="flex gap-1 items-center h-full">
+        <div className="flex gap-2 items-center h-full flex-shrink-0">
           {isOwner ? (
             <>
                <button 
                   onClick={(e) => { e.stopPropagation(); onBurn(); }}
                   title="Burn"
-                  className="group relative w-3 h-3 rounded-full bg-red-500 border border-white transition-all duration-300 ease-out hover:w-16 hover:rounded-md flex items-center justify-center overflow-hidden"
+                  className="
+                    group relative flex items-center justify-center overflow-hidden border border-white transition-all duration-200 ease-out
+                    bg-red-500 
+                    /* Mobile: Expanded Pill & Touch Feedback */
+                    w-auto h-6 px-2 rounded-md active:scale-90 active:brightness-90
+                    /* Desktop: Traffic Light Dot */
+                    sm:w-3 sm:h-3 sm:p-0 sm:rounded-full sm:hover:w-16 sm:hover:rounded-md sm:active:scale-100
+                  "
                 >
-                  <span className="text-[9px] font-bold text-white opacity-0 group-hover:opacity-100 whitespace-nowrap px-1 transition-opacity duration-200">BURN</span>
+                  <span className="
+                    text-[9px] font-bold text-white whitespace-nowrap transition-opacity duration-200
+                    /* Mobile: Visible */
+                    opacity-100 
+                    /* Desktop: Hidden until hover */
+                    sm:opacity-0 sm:group-hover:opacity-100
+                  ">BURN</span>
                </button>
+
                <button 
                   onClick={(e) => { e.stopPropagation(); onHide(); }}
-                  title="Hide"
-                  className="group relative w-3 h-3 rounded-full bg-yellow-400 border border-white transition-all duration-300 ease-out hover:w-16 hover:rounded-md flex items-center justify-center overflow-hidden"
+                  title={nft.isHidden ? "Unhide" : "Hide"}
+                  className="
+                    group relative flex items-center justify-center overflow-hidden border border-white transition-all duration-200 ease-out
+                    bg-yellow-400
+                    /* Mobile */
+                    w-auto h-6 px-2 rounded-md active:scale-90 active:brightness-90
+                    /* Desktop */
+                    sm:w-3 sm:h-3 sm:p-0 sm:rounded-full sm:hover:w-16 sm:hover:rounded-md sm:active:scale-100
+                  "
                >
-                  <span className="text-[9px] font-bold text-black opacity-0 group-hover:opacity-100 whitespace-nowrap px-1 transition-opacity duration-200">HIDE</span>
+                  <span className="
+                    text-[9px] font-bold text-black whitespace-nowrap transition-opacity duration-200
+                    opacity-100 sm:opacity-0 sm:group-hover:opacity-100
+                  ">
+                    {nft.isHidden ? "UNHIDE" : "HIDE"}
+                  </span>
                </button>
+
                <button 
                   onClick={(e) => { e.stopPropagation(); onVote(1); }}
                   title="Legit"
-                  className="group relative w-3 h-3 rounded-full bg-green-400 border border-white transition-all duration-300 ease-out hover:w-16 hover:rounded-md flex items-center justify-center overflow-hidden"
+                  className="
+                    group relative flex items-center justify-center overflow-hidden border border-white transition-all duration-200 ease-out
+                    bg-green-400
+                    /* Mobile */
+                    w-auto h-6 px-2 rounded-md active:scale-90 active:brightness-90
+                    /* Desktop */
+                    sm:w-3 sm:h-3 sm:p-0 sm:rounded-full sm:hover:w-16 sm:hover:rounded-md sm:active:scale-100
+                  "
                >
-                  <span className="text-[9px] font-bold text-black opacity-0 group-hover:opacity-100 whitespace-nowrap px-1 transition-opacity duration-200">LEGIT</span>
+                  <span className="
+                    text-[9px] font-bold text-black whitespace-nowrap transition-opacity duration-200
+                    opacity-100 sm:opacity-0 sm:group-hover:opacity-100
+                  ">LEGIT</span>
                </button>
             </>
           ) : (
@@ -514,7 +633,6 @@ function NeoCard({
         </div>
       </div>
 
-      {/* Image Area */}
       <div className={`aspect-square ${isSelected ? 'opacity-50 grayscale' : 'bg-gray-200'} relative border-b-3 border-void group/image`}>
         {nft.imageUrl ? (
           <img 
@@ -535,7 +653,6 @@ function NeoCard({
         </div>
       </div>
 
-      {/* Content */}
       <div className="p-4 flex-1 flex flex-col">
         <h4 className="font-black text-lg leading-5 mb-1 line-clamp-2 break-all" title={nft.name}>
           {nft.name || 'Unnamed Object'}
