@@ -1,7 +1,7 @@
 
 import { GraphQLClient, gql } from 'graphql-request';
 
-const SUI_GRAPHQL_URL = 'https://graphql.testnet.sui.io/graphql';
+const SUI_GRAPHQL_URL = 'https://graphql.mainnet.sui.io/graphql';
 const client = new GraphQLClient(SUI_GRAPHQL_URL);
 
 export interface SuiNFT {

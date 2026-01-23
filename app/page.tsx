@@ -662,8 +662,8 @@ function NeoCard({
           <p className={`${isSelected ? 'text-gray-400' : 'text-gray-500'} font-mono text-xs line-clamp-1`}>
             {nft.collectionName || 'Unknown Collection'}
           </p>
-          <div className="font-mono text-[10px] bg-void text-white px-1.5 rounded">
-            Score: {nft.communityScore > 0 ? `+${nft.communityScore}` : nft.communityScore}
+          <div className="font-mono text-[10px] bg-acid-green text-black border border-black px-1.5 rounded">
+            ▲ {nft.communityScore > 0 ? `+${nft.communityScore}` : nft.communityScore}
           </div>
         </div>
 
@@ -700,7 +700,7 @@ function Stamp({ status }: { status: string }) {
   if (status === 'VERIFIED') {
     return (
       <div className="bg-acid-green text-void border-2 border-void px-2 py-1 font-black text-xs uppercase tracking-tighter shadow-sm transform -rotate-6">
-        OK!
+        LEGIT
       </div>
     );
   }

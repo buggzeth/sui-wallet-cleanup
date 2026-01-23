@@ -4,16 +4,19 @@ import { fromBase64 } from '@mysten/sui/utils';
 import { SuiClient, getFullnodeUrl } from '@mysten/sui/client';
 import { createClient } from '@supabase/supabase-js';
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SECRET_KEY!,
-  { auth: { persistSession: false } }
-);
-
-const testnetClient = new SuiClient({ url: getFullnodeUrl('testnet') });
-
+// MAINNET: Initialization moved inside handler to prevent build-time crashes
 export async function POST(req: Request) {
   try {
+    // 1. Initialize Supabase (Lazy load)
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SECRET_KEY!,
+      { auth: { persistSession: false } }
+    );
+
+    // 2. Initialize Sui Client (Mainnet)
+    const suiClient = new SuiClient({ url: getFullnodeUrl('mainnet') });
+
     const body = await req.json();
     const { signedBytes, signature, voterAddress, objectType, voteValue, collectionName } = body;
 
@@ -29,7 +32,7 @@ export async function POST(req: Request) {
         messageBytes,
         signature,
         { 
-          client: testnetClient, 
+          client: suiClient, 
           address: voterAddress 
         }
       );
@@ -56,6 +59,7 @@ export async function POST(req: Request) {
         }
       }
     } catch (e) {
+      // Ignore timestamp parsing errors
     }
 
     try {
